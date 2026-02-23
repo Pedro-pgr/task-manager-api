@@ -3,6 +3,7 @@ package com.gilberto.task_manager_api.service;
 import com.gilberto.task_manager_api.dto.task.TaskFilter;
 import com.gilberto.task_manager_api.dto.task.TaskRequest;
 import com.gilberto.task_manager_api.dto.task.TaskResponse;
+import com.gilberto.task_manager_api.exception.ResourceNotFoundException;
 import com.gilberto.task_manager_api.model.Task;
 import com.gilberto.task_manager_api.model.User;
 import com.gilberto.task_manager_api.model.enums.TaskPriority;
@@ -28,8 +29,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class TaskServiceTest {
@@ -235,6 +235,61 @@ class TaskServiceTest {
                 .createdAt(LocalDateTime.now())
                 .user(user)
                 .build();
+    }
+
+    @Test
+    void findById_whenTaskNotFound_throwsResourceNotFoundException() {
+
+        UUID taskId = UUID.randomUUID();
+
+        when(userRepository.findByEmail(user.getEmail()))
+                .thenReturn(Optional.of(user));
+        when(taskRepository.findByIdAndUserId(taskId, userId))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> taskService.findById(user.getEmail(), taskId))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Task not found");
+
+        verify(taskRepository).findByIdAndUserId(taskId, userId);
+    }
+
+    @Test
+    void findById_whenUserNotFound_ThrowsResourceNotFoundException() {
+
+        UUID taskId = UUID.randomUUID();
+
+        when(userRepository.findByEmail(user.getEmail()))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> taskService.findById(user.getEmail(), taskId))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("User not found");
+        verifyNoInteractions(taskRepository);
+
+    }
+
+    @Test
+    void findById_whenTaskFound_returnsTaskResponse()   {
+
+        UUID taskId = UUID.randomUUID();
+
+        Task task = sampleTask();
+
+        task.setId(taskId);
+
+        when(userRepository.findByEmail(user.getEmail()))
+                .thenReturn(Optional.of(user));
+        when(taskRepository.findByIdAndUserId(taskId, userId))
+                .thenReturn(Optional.of(task));
+
+        TaskResponse response = taskService.findById(user.getEmail(), taskId);
+
+        assertThat(response.getId()).isEqualTo(taskId);
+        assertThat(response.getUserId()).isEqualTo(userId);
+
+        verify(taskRepository).findByIdAndUserId(taskId, userId);
+
     }
 }
 
